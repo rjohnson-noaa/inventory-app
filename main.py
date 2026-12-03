@@ -580,7 +580,7 @@ def main(page: ft.Page):
         show_checkbox_column=False,
         min_width=600,
         column_spacing=5,
-        empty=ft.Text("There's no way we have nothing!"),
+        empty=ft.Text("Where's our stuff?!"),
         columns=[
             fdt.DataColumn2(label=ft.Text("Name"), size=fdt.DataColumnSize.L),
             fdt.DataColumn2(label=ft.Text("Qty"), size=fdt.DataColumnSize.S),
@@ -667,7 +667,7 @@ def main(page: ft.Page):
         style=ft.ButtonStyle(shape=ft.RoundedRectangleBorder(radius=10))
     )
 
-    # ADD PAGE functions and items ----------------------------------------------------------------------------------------
+# ADD PAGE functions and items ----------------------------------------------------------------------------------------
     item_name = ft.TextField(  # item name textfield
         label='Item Name',
         autofocus = True,
@@ -831,7 +831,7 @@ def main(page: ft.Page):
                     ]
                 ),
                 ft.Container(
-                    height=330,
+                    height=350,
                     content=ft.Column(controls=[inventory_table])
                 ),
                 ft.Column(
@@ -885,7 +885,7 @@ def main(page: ft.Page):
                         ])
                     ]
                 ),
-                ft.Container(height=420, content=ft.Column(controls=[inventory_table])),
+                ft.Container(height=450, content=ft.Column(controls=[inventory_table])),
                 ft.Column(controls=[
                     ft.Row(spacing=20, alignment=ft.MainAxisAlignment.CENTER,
                            controls=[cancel_btn, delete_btn, edit_btn]
@@ -1005,10 +1005,10 @@ def main(page: ft.Page):
             controls=[
                 ft.Icon(
                     icon=ft.Icons.MOVE_TO_INBOX_OUTLINED,
-                    size=25,
+                    size=20,
                     color=ft.Colors.GREEN
                 ),
-                ft.Text('Pack Item(s)', size=15, color=dark_blue),
+                ft.Text('Pack Item(s)', size=10, color=dark_blue),
             ],
         ),
         width=160,
@@ -1023,10 +1023,10 @@ def main(page: ft.Page):
             controls=[
                 ft.Icon(
                     icon=ft.Icons.ALL_INBOX,
-                    size=25,
+                    size=20,
                     color=light_blue
                 ),
-                ft.Text('Packing Bins', size=15, color=dark_blue),
+                ft.Text('Packing Bins', size=10, color=dark_blue),
             ],
         ),
         width=160,
@@ -1093,7 +1093,7 @@ def main(page: ft.Page):
                         ])
                     ]
                 ),
-                ft.Container(height=420, content=ft.Column(controls=[inventory_table])),
+                ft.Container(height=450, content=ft.Column(controls=[inventory_table])),
                 ft.Column(controls=[
                     ft.Row(spacing=20, alignment=ft.MainAxisAlignment.CENTER,
                            controls=[cancel_btn, pack_btn, bin_btn]
