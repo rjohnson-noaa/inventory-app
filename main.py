@@ -1103,6 +1103,8 @@ def main(page: ft.Page):
         )
     )
 
+
+
 # Routing definition -------------------------------------------------------------------------------------------------
     def navigate_to(route_path):
         page.route = route_path
