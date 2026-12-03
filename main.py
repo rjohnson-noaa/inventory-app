@@ -119,7 +119,7 @@ def main(page: ft.Page):
                 ft.AppBar(
                     leading=ft.Container(
                         padding=15,
-                        content=ft.Image(src='../inventory-app/noaalogo.png')
+                        content=ft.Image(src='/noaalogo.png')
                     ),
                     leading_width=90,
                     title=ft.Text('IWCPS Inventory',
@@ -153,7 +153,7 @@ def main(page: ft.Page):
         )
     )
 
-    # DATA TABLE aspects ---------------------------------------------------------------------------------------------------
+# DATA TABLE aspects ---------------------------------------------------------------------------------------------------
     def cell_text(val, size=13):  # Makes the overflow text into an ellipsis in the data table
         if isinstance(val, ft.Control):
             if isinstance(val, ft.Text):
@@ -572,7 +572,7 @@ def main(page: ft.Page):
         fixed_top_rows=1,
         heading_row_color=dark_blue,
         data_text_style=ft.TextStyle(size=11, color=dark_blue),
-        heading_text_style=ft.TextStyle(color=white, weight=ft.FontWeight.BOLD, size=11),
+        heading_text_style=ft.TextStyle(color=white, weight=ft.FontWeight.BOLD, size=10),
         data_row_color={
             ft.ControlState.SELECTED: "#B9D9EB",
             ft.ControlState.DEFAULT: "transparent",
@@ -1168,4 +1168,4 @@ def main(page: ft.Page):
 
 
 if __name__ == '__main__':
-    ft.run(main)  # runs the entire application
+    ft.run(main, assets_dir="assets")  # runs the entire application
