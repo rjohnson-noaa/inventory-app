@@ -1017,7 +1017,7 @@ def main(page: ft.Page):
     )
 
     bin_btn = ft.Button(  # pack item button
-        #on_click=pack_dialog,
+        on_click=lambda _: navigate_to('/bin_page'),
         content=ft.Row(
             alignment=ft.MainAxisAlignment.CENTER,
             controls=[
@@ -1103,6 +1103,47 @@ def main(page: ft.Page):
         )
     )
 
+    back_btn = ft.Button(  # pack item button
+        on_click=lambda _: navigate_to('/pack_unpack'),
+        content=ft.Row(
+            alignment=ft.MainAxisAlignment.CENTER,
+            controls=[
+                ft.Icon(
+                    icon=ft.Icons.ARROW_BACK_ROUNDED,
+                    size=20,
+                    color=light_blue
+                ),
+                ft.Text('Back', size=10, color=dark_blue),
+            ],
+        ),
+        width=160,
+        height=62.5,
+        style=ft.ButtonStyle(shape=ft.RoundedRectangleBorder(radius=10))
+    )
+
+    bin_page = ft.Container(
+        content=ft.Column(
+            controls=[
+                ft.AppBar(
+                    leading=ft.Container(
+                        padding=ft.Padding.only(left=15),
+                        content=ft.Row(
+                            controls=[ft.Text('Packing Bins', size=20,
+                                              style=ft.TextStyle(weight=ft.FontWeight.BOLD, color=white))],
+                        )
+                    ),
+                    bgcolor=dark_gray,
+                    center_title=False,
+                    toolbar_height=40
+                ),
+                ft.Column(controls=[
+                    ft.Row(spacing=20, alignment=ft.MainAxisAlignment.CENTER,
+                           controls=[back_btn]
+                           )
+                ]),
+            ]
+        )
+    )
 
 
 # Routing definition -------------------------------------------------------------------------------------------------
@@ -1161,6 +1202,18 @@ def main(page: ft.Page):
             )
             page.update()
             load_item()
+            return
+        elif page.route == "/bin_page":
+            page.views.append(
+                ft.View(
+                    route="/bin_page",
+                    controls=[bin_page],
+                    padding=0,
+                    spacing=0,
+                )
+            )
+            page.update()
+            #load_item()  # Load AFTER rendering page
             return
 
     # Attach route listener & trigger initial view
