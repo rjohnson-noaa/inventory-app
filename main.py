@@ -1280,7 +1280,7 @@ def main(page: ft.Page):
                     size=22,
                     color=ft.Colors.ORANGE
                 ),
-                ft.Text('Unpack Item(s)', size=12, color=dark_blue),
+                ft.Text('Unpack Item(s)', size=10, color=dark_blue),
             ],
         ),
         width=160,
