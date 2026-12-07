@@ -18,9 +18,14 @@ def int_db():
                     location TEXT,
                     serial TEXT,
                     expiration TEXT,
-                    notes TEXT
+                    notes TEXT,
+                    is_packed INTEGER DEFAULT 0
                    )
                    """)
+    try:
+        cursor.execute("ALTER TABLE inventory ADD COLUMN is_packed INTEGER DEFAULT 0")
+    except sqlite3.OperationalError:
+        pass
     conn.commit()
 
 
@@ -202,8 +207,8 @@ def main(page: ft.Page):
         location_display = f"{item_location.value or ''}{f' / {sub_loc}' if sub_loc else ''}"
 
         cursor.execute("""
-                       INSERT INTO inventory (name, quantity, category, location, serial, expiration, notes)
-                       VALUES (?, ?, ?, ?, ?, ?, ?)
+                       INSERT INTO inventory (name, quantity, category, location, serial, expiration, notes, is_packed)
+                       VALUES (?, ?, ?, ?, ?, ?, ?, 0)
                        """, (
                            item_name.value,
                            qty_display,
@@ -341,6 +346,7 @@ def main(page: ft.Page):
             selected_item_ids.discard(item_id)
 
         conn.commit()
+        refresh_bin_dropdown()
         load_item()
 
     # MULTI-ITEM EDIT DIALOG STATE & FUNCTIONS -------------------------------------------------------------
@@ -383,7 +389,8 @@ def main(page: ft.Page):
                                location   = ?,
                                serial     = ?,
                                expiration = ?,
-                               notes      = ?
+                               notes      = ?,
+                               is_packed  = 0
                            WHERE id = ?
                            """, (
                                fields["name"].value.strip(),
@@ -396,6 +403,7 @@ def main(page: ft.Page):
                                fields["id"]
                            ))
         conn.commit()
+        refresh_bin_dropdown()
 
         edit_dialog_popup.open = False
         load_item(keyword_search.value if page.route == '/search_page' else "")
@@ -776,7 +784,7 @@ def main(page: ft.Page):
         label='Item Expiration Date',
         width=210,
         hint_text='(MM/YY)',
-        keyboard_type=ft.KeyboardType.DATETIME,
+        keyboard_type=ft.KeyboardType.TEXT,
         disabled=True
     )
 
@@ -848,7 +856,6 @@ def main(page: ft.Page):
     )
 
 
-
 # SEARCH PAGE functions and items ---------------------------------------------------------------------------------------------------------
     def input_search(e):
         load_item(e.control.value)
@@ -898,6 +905,88 @@ def main(page: ft.Page):
 
 
 # PACKING PAGE functions and items --------------------------------------------------------------------------------------------------------
+    # 1. Define the list and dropdown BEFORE save_packed_items
+    packing_bins_list = []
+
+    def load_bin_items(bin_name: str = ""):
+        """Loads only packed items belonging to the selected bin into inventory_table."""
+        inventory_table.rows.clear()
+        selected_bin = (bin_name or "").strip()
+
+        if selected_bin and selected_bin != "All Packed Bins":
+            cursor.execute(
+                """
+                SELECT id, name, quantity, category, location, serial, expiration, notes
+                FROM inventory
+                WHERE is_packed = 1 AND location = ?
+                """,
+                (selected_bin,)
+            )
+        else:
+            # Show all packed items across all bins when "All Packed Bins" or nothing is chosen
+            cursor.execute(
+                """
+                SELECT id, name, quantity, category, location, serial, expiration, notes
+                FROM inventory
+                WHERE is_packed = 1
+                """
+            )
+
+        for row in cursor.fetchall():
+            data_row = ft.DataRow(
+                selected=(row[0] in selected_item_ids),
+                on_select_change=handle_row_selection_change,
+                cells=[
+                    ft.DataCell(ft.Text(str(row[1]))),
+                    ft.DataCell(ft.Text(row[2] or "")),
+                    ft.DataCell(ft.Text(row[3] or "")),
+                    ft.DataCell(ft.Text(row[4] or "")),
+                    ft.DataCell(ft.Text(row[5] or "")),
+                    ft.DataCell(ft.Text(row[6] or "")),
+                    ft.DataCell(cell_text(ft.Text(row[7] or ""))),
+                ]
+            )
+            data_row.data = row[0]
+            inventory_table.rows.append(data_row)
+
+        inventory_table.update()
+
+    def on_bin_selected(e):
+        selected_item_ids.clear()
+        load_bin_items(e.control.value or "")
+
+    bin_dropdown = ft.Dropdown(
+        label="Packing Bins",
+        width=300,
+        options=[],
+        on_select=on_bin_selected
+    )
+
+
+    def refresh_bin_dropdown():
+        """Syncs packing_bins_list strictly with packed bin locations in SQLite."""
+        cursor.execute(
+            """
+            SELECT DISTINCT location
+            FROM inventory
+            WHERE is_packed = 1
+              AND location IS NOT NULL
+              AND TRIM(location) != ''
+            """
+        )
+        packing_bins_list.clear()
+        packing_bins_list.extend(row[0] for row in cursor.fetchall())
+
+        bin_dropdown.options = [ft.DropdownOption("All Packed Bins")] + [
+            ft.DropdownOption(bin_name) for bin_name in packing_bins_list
+        ]
+
+        if bin_dropdown.value not in packing_bins_list and bin_dropdown.value != "All Packed Bins":
+            bin_dropdown.value = None
+
+    # Populate dropdown on initial load
+    refresh_bin_dropdown()
+
     pack_items_column = ft.Column(
         horizontal_alignment=ft.CrossAxisAlignment.CENTER,
         tight=True,
@@ -924,10 +1013,15 @@ def main(page: ft.Page):
 
         for item_id in target_ids:
             cursor.execute(
-                "UPDATE inventory SET location = ? WHERE id = ?",
+                "UPDATE inventory SET location = ?, is_packed = 1 WHERE id = ?",
                 (new_loc, item_id)
             )
         conn.commit()
+
+        # 2. Append new unique location to the list & dropdown options
+        if new_loc and new_loc not in packing_bins_list:
+            packing_bins_list.append(new_loc)
+            bin_dropdown.options.append(ft.DropdownOption(new_loc))
 
         pack_new_location.value = ""
         selected_item_ids.clear()
@@ -1005,10 +1099,10 @@ def main(page: ft.Page):
             controls=[
                 ft.Icon(
                     icon=ft.Icons.MOVE_TO_INBOX_OUTLINED,
-                    size=20,
+                    size=22,
                     color=ft.Colors.GREEN
                 ),
-                ft.Text('Pack Item(s)', size=10, color=dark_blue),
+                ft.Text('Pack Item(s)', size=12, color=dark_blue),
             ],
         ),
         width=160,
@@ -1016,17 +1110,232 @@ def main(page: ft.Page):
         style=ft.ButtonStyle(shape=ft.RoundedRectangleBorder(radius=10))
     )
 
-    bin_btn = ft.Button(  # pack item button
+    unpack_items_column = ft.Column(
+        horizontal_alignment=ft.CrossAxisAlignment.CENTER,
+        tight=True,
+        spacing=10,
+        controls=[]
+    )
+
+    def unpack_loc_visible(e):
+        val = e.control.value
+        unpack_land_location.visible = (val == 'Newport')
+        unpack_ship_location.visible = (val == 'Ship')
+        unpack_other_location.visible = (val == 'OTHER')
+
+        unpack_land_location.update()
+        unpack_ship_location.update()
+        unpack_other_location.update()
+
+    unpack_main_location = ft.Dropdown(
+        label='Unpack Destination',
+        on_select=unpack_loc_visible,
+        width=280,
+        options=location_dd
+    )
+
+    unpack_land_location = ft.Dropdown(
+        label='Newport Location',
+        visible=False,
+        width=280,
+        options=land_home_dd
+    )
+
+    unpack_ship_location = ft.Dropdown(
+        label='Ship Location',
+        visible=False,
+        width=280,
+        options=ship_home_dd
+    )
+
+    unpack_other_location = ft.TextField(
+        label='Other location',
+        visible=False,
+        width=280
+    )
+
+    def close_unpack_popup(e):
+        unpack_dialog_popup.open = False
+        page.update()
+
+    def save_unpacked_items(e):
+        sub_loc = (
+            unpack_land_location.value if unpack_main_location.value == "Newport"
+            else unpack_ship_location.value if unpack_main_location.value == "Ship"
+            else unpack_other_location.value.strip() if unpack_main_location.value == "OTHER"
+            else ""
+        )
+
+        unpacked_location_display = f"{unpack_main_location.value or ''}{f' / {sub_loc}' if sub_loc else ''}"
+
+        target_ids = list(selected_item_ids) if selected_item_ids else [
+            row.data for row in inventory_table.rows if row.selected
+        ]
+
+        for item_id in target_ids:
+            cursor.execute(
+                "UPDATE inventory SET location = ?, is_packed = 0 WHERE id = ?",
+                (unpacked_location_display, item_id)
+            )
+        conn.commit()
+
+        # Refresh bin dropdown in case a bin is now empty
+        refresh_bin_dropdown()
+
+        # Reset unpack dialog fields
+        unpack_main_location.value = None
+        unpack_land_location.value = None
+        unpack_land_location.visible = False
+        unpack_ship_location.value = None
+        unpack_ship_location.visible = False
+        unpack_other_location.value = ""
+        unpack_other_location.visible = False
+
+        selected_item_ids.clear()
+        unpack_dialog_popup.open = False
+
+        # Reload current table view (search filter on pack_unpack, or bin filter on bin_page)
+        if page.route == "/bin_page":
+            load_bin_items(bin_dropdown.value or "")
+        else:
+            load_item(keyword_search.value or "")
+
+        page.update()
+
+    def unpack_dialog(e):
+        target_ids = list(selected_item_ids) if selected_item_ids else [
+            row.data for row in inventory_table.rows if row.selected
+        ]
+
+        if not target_ids:
+            page.overlay.append(
+                ft.SnackBar(
+                    content=ft.Text("Please select at least one item to unpack!"),
+                    open=True,
+                    bgcolor=ft.Colors.RED_600
+                )
+            )
+            page.update()
+            return
+
+        unpack_items_column.controls.clear()
+        unpack_main_location.value = None
+        unpack_land_location.value = None
+        unpack_land_location.visible = False
+        unpack_ship_location.value = None
+        unpack_ship_location.visible = False
+        unpack_other_location.value = ""
+        unpack_other_location.visible = False
+
+        for idx, item_id in enumerate(target_ids):
+            cursor.execute(
+                "SELECT id, name, quantity, location FROM inventory WHERE id = ?",
+                (item_id,)
+            )
+            record = cursor.fetchone()
+            if not record:
+                continue
+
+            unpack_items_column.controls.append(
+                ft.Container(
+                    bgcolor=gray,
+                    border_radius=8,
+                    padding=10,
+                    width=280,
+                    content=ft.Column(
+                        spacing=4,
+                        controls=[
+                            ft.Text(
+                                f"#{idx + 1}: {record[1] or 'Untitled'}",
+                                weight=ft.FontWeight.BOLD,
+                                color=dark_blue
+                            ),
+                            ft.Text(
+                                f"Qty: {record[2] or '0'}  |  Current Loc: {record[3] or 'None'}",
+                                size=12,
+                                color=dark_gray
+                            ),
+                        ]
+                    )
+                )
+            )
+            if idx < len(target_ids) - 1:
+                unpack_items_column.controls.append(ft.Divider(color=light_blue, thickness=1))
+
+        unpack_dialog_popup.title = ft.Text(
+            f"Unpack Items ({len(target_ids)})",
+            weight=ft.FontWeight.BOLD,
+            color=dark_blue
+        )
+        unpack_dialog_popup.open = True
+        page.update()
+
+    unpack_btn = ft.Button(  # unpack item button
+        on_click=unpack_dialog,
+        content=ft.Row(
+            alignment=ft.MainAxisAlignment.CENTER,
+            controls=[
+                ft.Icon(
+                    icon=ft.Icons.UNARCHIVE_OUTLINED,
+                    size=22,
+                    color=ft.Colors.ORANGE
+                ),
+                ft.Text('Unpack Item(s)', size=12, color=dark_blue),
+            ],
+        ),
+        width=160,
+        height=62.5,
+        style=ft.ButtonStyle(shape=ft.RoundedRectangleBorder(radius=10))
+    )
+
+    unpack_dialog_popup = ft.AlertDialog(
+        modal=True,
+        bgcolor=gray,
+        title=ft.Text("Unpack Items", weight=ft.FontWeight.BOLD, color=dark_blue),
+        content=ft.Container(
+            width=320,
+            height=450,
+            content=ft.Column(
+                horizontal_alignment=ft.CrossAxisAlignment.CENTER,
+                spacing=12,
+                controls=[
+                    unpack_main_location,
+                    unpack_land_location,
+                    unpack_ship_location,
+                    unpack_other_location,
+                    ft.Divider(color=dark_blue, thickness=1),
+                    ft.Container(
+                        expand=True,
+                        content=ft.Column(
+                            horizontal_alignment=ft.CrossAxisAlignment.CENTER,
+                            scroll=ft.ScrollMode.AUTO,
+                            controls=[unpack_items_column]
+                        )
+                    )
+                ]
+            )
+        ),
+        actions=[
+            ft.Button("Cancel", on_click=close_unpack_popup,
+                      style=ft.ButtonStyle(shape=ft.RoundedRectangleBorder(radius=10))),
+            ft.Button("Save Location", on_click=save_unpacked_items, bgcolor=dark_blue, color=white,
+                      style=ft.ButtonStyle(shape=ft.RoundedRectangleBorder(radius=10))),
+        ],
+        actions_alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+    )
+    page.overlay.append(unpack_dialog_popup)
+
+    bin_btn = ft.Button(  # bin button
         on_click=lambda _: navigate_to('/bin_page'),
         content=ft.Row(
             alignment=ft.MainAxisAlignment.CENTER,
             controls=[
                 ft.Icon(
                     icon=ft.Icons.ALL_INBOX,
-                    size=20,
+                    size=22,
                     color=light_blue
                 ),
-                ft.Text('Packing Bins', size=10, color=dark_blue),
+                ft.Text('Packing Bins', size=12, color=dark_blue),
             ],
         ),
         width=160,
@@ -1103,23 +1412,42 @@ def main(page: ft.Page):
         )
     )
 
-    back_btn = ft.Button(  # pack item button
+    back_btn = ft.Button(  # back button
         on_click=lambda _: navigate_to('/pack_unpack'),
         content=ft.Row(
             alignment=ft.MainAxisAlignment.CENTER,
             controls=[
                 ft.Icon(
                     icon=ft.Icons.ARROW_BACK_ROUNDED,
-                    size=20,
+                    size=22,
                     color=light_blue
                 ),
-                ft.Text('Back', size=10, color=dark_blue),
+                ft.Text('Back', size=12, color=dark_blue),
             ],
         ),
         width=160,
         height=62.5,
         style=ft.ButtonStyle(shape=ft.RoundedRectangleBorder(radius=10))
     )
+
+    print_btn = ft.Button( #download current list as PDF
+        #on_click=lambda _: navigate_to('/pack_unpack'),
+        content=ft.Row(
+            alignment=ft.MainAxisAlignment.CENTER,
+            controls=[
+                ft.Icon(
+                    icon=ft.Icons.LOCAL_PRINT_SHOP,
+                    size=22,
+                    color=dark_blue
+                ),
+                ft.Text('Print', size=12, color=dark_blue),
+            ],
+        ),
+        width=160,
+        height=62.5,
+        style=ft.ButtonStyle(shape=ft.RoundedRectangleBorder(radius=10))
+    )
+
 
     bin_page = ft.Container(
         content=ft.Column(
@@ -1136,9 +1464,20 @@ def main(page: ft.Page):
                     center_title=False,
                     toolbar_height=40
                 ),
+                ft.Row(
+                    spacing=100,
+                    alignment=ft.MainAxisAlignment.CENTER,
+                    vertical_alignment=ft.CrossAxisAlignment.START,
+                    controls=[
+                        ft.Column(spacing=15, controls=[
+                            bin_dropdown
+                        ])
+                    ]
+                ),
+                ft.Container(height=450, content=ft.Column(controls=[inventory_table])),
                 ft.Column(controls=[
                     ft.Row(spacing=20, alignment=ft.MainAxisAlignment.CENTER,
-                           controls=[back_btn]
+                           controls=[back_btn, unpack_btn, print_btn]
                            )
                 ]),
             ]
@@ -1203,6 +1542,7 @@ def main(page: ft.Page):
             page.update()
             load_item()
             return
+        #BIN PAGE ROUTE
         elif page.route == "/bin_page":
             page.views.append(
                 ft.View(
@@ -1213,7 +1553,8 @@ def main(page: ft.Page):
                 )
             )
             page.update()
-            #load_item()  # Load AFTER rendering page
+            refresh_bin_dropdown()
+            load_bin_items(bin_dropdown.value or "")
             return
 
     # Attach route listener & trigger initial view
