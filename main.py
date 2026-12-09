@@ -172,7 +172,7 @@ def main(page: ft.Page):
             size=size,
             overflow=ft.TextOverflow.ELLIPSIS,
             max_lines=1,
-            no_wrap=True
+            no_wrap = True
         )
 
     def submit_item(e):  # function that adds an item into the database and table
@@ -905,7 +905,6 @@ def main(page: ft.Page):
 
 
 # PACKING PAGE functions and items --------------------------------------------------------------------------------------------------------
-    # 1. Define the list and dropdown BEFORE save_packed_items
     packing_bins_list = []
 
     def load_bin_items(bin_name: str = ""):
@@ -1007,6 +1006,21 @@ def main(page: ft.Page):
     def save_packed_items(e):
         new_loc = (pack_new_location.value or "").strip()
 
+        if not new_loc:
+            pack_new_location.error_text = "Packing bin location is required!"
+            pack_new_location.update()
+            page.overlay.append(
+                ft.SnackBar(
+                    content=ft.Text("Please enter a packing bin location!"),
+                    open=True,
+                    bgcolor=ft.Colors.RED_600,
+                )
+            )
+            page.update()
+            return
+
+        pack_new_location.error_text = None
+
         target_ids = list(selected_item_ids) if selected_item_ids else [
             row.data for row in inventory_table.rows if row.selected
         ]
@@ -1018,7 +1032,6 @@ def main(page: ft.Page):
             )
         conn.commit()
 
-        # 2. Append new unique location to the list & dropdown options
         if new_loc and new_loc not in packing_bins_list:
             packing_bins_list.append(new_loc)
             bin_dropdown.options.append(ft.DropdownOption(new_loc))
@@ -1119,10 +1132,16 @@ def main(page: ft.Page):
 
     def unpack_loc_visible(e):
         val = e.control.value
+        unpack_main_location.error_text = None
+        unpack_land_location.error_text = None
+        unpack_ship_location.error_text = None
+        unpack_other_location.error_text = None
+
         unpack_land_location.visible = (val == 'Newport')
         unpack_ship_location.visible = (val == 'Ship')
         unpack_other_location.visible = (val == 'OTHER')
 
+        unpack_main_location.update()
         unpack_land_location.update()
         unpack_ship_location.update()
         unpack_other_location.update()
@@ -1159,14 +1178,73 @@ def main(page: ft.Page):
         page.update()
 
     def save_unpacked_items(e):
-        sub_loc = (
-            unpack_land_location.value if unpack_main_location.value == "Newport"
-            else unpack_ship_location.value if unpack_main_location.value == "Ship"
-            else unpack_other_location.value.strip() if unpack_main_location.value == "OTHER"
-            else ""
-        )
+        main_loc = (unpack_main_location.value or "").strip()
 
-        unpacked_location_display = f"{unpack_main_location.value or ''}{f' / {sub_loc}' if sub_loc else ''}"
+        # Clear previous error messages
+        unpack_main_location.error_text = None
+        unpack_land_location.error_text = None
+        unpack_ship_location.error_text = None
+        unpack_other_location.error_text = None
+
+        if not main_loc:
+            unpack_main_location.error_text = "Unpack destination is required!"
+            unpack_main_location.update()
+            page.overlay.append(
+                ft.SnackBar(
+                    content=ft.Text("Please select an unpack destination!"),
+                    open=True,
+                    bgcolor=ft.Colors.RED_600,
+                )
+            )
+            page.update()
+            return
+
+        if main_loc == "Newport":
+            sub_loc = (unpack_land_location.value or "").strip()
+            if not sub_loc:
+                unpack_land_location.error_text = "Newport location is required!"
+                unpack_land_location.update()
+                page.overlay.append(
+                    ft.SnackBar(
+                        content=ft.Text("Please select a Newport location!"),
+                        open=True,
+                        bgcolor=ft.Colors.RED_600,
+                    )
+                )
+                page.update()
+                return
+        elif main_loc == "Ship":
+            sub_loc = (unpack_ship_location.value or "").strip()
+            if not sub_loc:
+                unpack_ship_location.error_text = "Ship location is required!"
+                unpack_ship_location.update()
+                page.overlay.append(
+                    ft.SnackBar(
+                        content=ft.Text("Please select a Ship location!"),
+                        open=True,
+                        bgcolor=ft.Colors.RED_600,
+                    )
+                )
+                page.update()
+                return
+        elif main_loc == "OTHER":
+            sub_loc = (unpack_other_location.value or "").strip()
+            if not sub_loc:
+                unpack_other_location.error_text = "Other location is required!"
+                unpack_other_location.update()
+                page.overlay.append(
+                    ft.SnackBar(
+                        content=ft.Text("Please enter an Other location!"),
+                        open=True,
+                        bgcolor=ft.Colors.RED_600,
+                    )
+                )
+                page.update()
+                return
+        else:
+            sub_loc = ""
+
+        unpacked_location_display = f"{main_loc}{f' / {sub_loc}' if sub_loc else ''}"
 
         target_ids = list(selected_item_ids) if selected_item_ids else [
             row.data for row in inventory_table.rows if row.selected
@@ -1184,11 +1262,15 @@ def main(page: ft.Page):
 
         # Reset unpack dialog fields
         unpack_main_location.value = None
+        unpack_main_location.error_text = None
         unpack_land_location.value = None
+        unpack_land_location.error_text = None
         unpack_land_location.visible = False
         unpack_ship_location.value = None
+        unpack_ship_location.error_text = None
         unpack_ship_location.visible = False
         unpack_other_location.value = ""
+        unpack_other_location.error_text = None
         unpack_other_location.visible = False
 
         selected_item_ids.clear()
@@ -1220,11 +1302,15 @@ def main(page: ft.Page):
 
         unpack_items_column.controls.clear()
         unpack_main_location.value = None
+        unpack_main_location.error_text = None
         unpack_land_location.value = None
+        unpack_land_location.error_text = None
         unpack_land_location.visible = False
         unpack_ship_location.value = None
+        unpack_ship_location.error_text = None
         unpack_ship_location.visible = False
         unpack_other_location.value = ""
+        unpack_other_location.error_text = None
         unpack_other_location.visible = False
 
         for idx, item_id in enumerate(target_ids):
