@@ -2,7 +2,6 @@ import flet as ft
 import flet_datatable2 as fdt
 import sqlite3
 
-
 # database creation -------------------------------------------------------------------------------------------------------
 conn = sqlite3.connect('inventory.db', check_same_thread=False)
 cursor = conn.cursor()
@@ -60,6 +59,29 @@ def main(page: ft.Page):
     gray = '#F0F0F0'
     dark_gray = '#686868'
 
+    # DOWNLOAD DATABASE
+    # Initialize FilePicker and register it in page.overlay
+    db_file_picker = ft.FilePicker()
+    page.services.append(db_file_picker)
+
+    async def download_database():
+        # 1. Flush any pending writes to inventory.db
+        conn.commit()
+
+        db_path = "inventory.db"
+
+        # 2. Read the database as raw bytes
+        with open(db_path, "rb") as f:
+            db_bytes = f.read()
+
+        # 3. Open native Android/Windows Save dialog and write bytes directly
+        await db_file_picker.save_file(
+            dialog_title="Save Inventory Database",
+            file_name="inventory_backup.db",
+            src_bytes=db_bytes,
+            allowed_extensions=["db"],
+        )
+
     # MAIN PAGE functions and items -------------------------------------------------------------------
     add_item_btn = ft.Button(  # add item button
         on_click=lambda _: navigate_to('/add_page'),
@@ -115,6 +137,19 @@ def main(page: ft.Page):
         style=ft.ButtonStyle(shape=ft.RoundedRectangleBorder(radius=10))
     )
 
+    download_db_btn = ft.Button(  # pack/unpack button on main page
+        on_click=download_database,
+        content=ft.Row(
+            alignment=ft.MainAxisAlignment.CENTER,
+            controls=[
+                ft.Text('Download Inventory', size=12, color=dark_blue),
+            ],
+        ),
+        width=150,
+        height=60,
+        style=ft.ButtonStyle(shape=ft.RoundedRectangleBorder(radius=10))
+    )
+
     main_page = ft.Container(
         expand=True,
         bgcolor=gray,
@@ -151,12 +186,23 @@ def main(page: ft.Page):
                         ft.Row(
                             alignment=ft.MainAxisAlignment.CENTER,
                             controls=[pack_unpack_btn]
+                        ),
+                        ft.Container(height=20),
+                        ft.Row(
+                            alignment=ft.MainAxisAlignment.END,
+                            controls=[
+                                ft.Container(
+                                    padding = 15,
+                                    content = download_db_btn
+                                )
+                            ]
                         )
                     ]
-                ),
+                )
             ]
         )
     )
+
 
 # DATA TABLE aspects ---------------------------------------------------------------------------------------------------
     def cell_text(val, size=13):  # Makes the overflow text into an ellipsis in the data table
@@ -175,7 +221,7 @@ def main(page: ft.Page):
             no_wrap = True
         )
 
-    def submit_item(e):  # function that adds an item into the database and table
+    def submit_item():  # function that adds an item into the database and table
         if not item_name.value or not item_name.value.strip():
             item_name.error_text = "Item Name is required!"
             item_name.update()
@@ -244,7 +290,7 @@ def main(page: ft.Page):
         load_item()
         page.update()
 
-    def clear_all_cancel(e):  # clears all fields when navigating off the page
+    def clear_all_cancel():  # clears all fields when navigating off the page
         item_name.value = ""
         item_quantity.value = ""
         item_number_various.value = False
@@ -334,7 +380,7 @@ def main(page: ft.Page):
 
         inventory_table.update()
 
-    def delete_selected(e):  # deletes the selected item in the table
+    def delete_selected():  # deletes the selected item in the table
         selected_rows = [row for row in inventory_table.rows if row.selected]
 
         if not selected_rows:
@@ -352,11 +398,11 @@ def main(page: ft.Page):
     # MULTI-ITEM EDIT DIALOG STATE & FUNCTIONS -------------------------------------------------------------
     active_edit_fields = []  # List of dictionaries holding each item's input controls
 
-    def close_popup(e):
+    def close_popup():
         edit_dialog_popup.open = False
         page.update()
 
-    def save_edited_items(e):
+    def save_edited_items():
         # Validate that all items have a name
         has_error = False
         for fields in active_edit_fields:
@@ -409,7 +455,7 @@ def main(page: ft.Page):
         load_item(keyword_search.value if page.route == '/search_page' else "")
         page.update()
 
-    def edit_item(e):
+    def edit_item():
         selected_rows = [row for row in inventory_table.rows if row.selected]
         if not selected_rows:
             page.overlay.append(
@@ -999,11 +1045,11 @@ def main(page: ft.Page):
         width=280,
     )
 
-    def close_pack_popup(e):
+    def close_pack_popup():
         pack_dialog_popup.open = False
         page.update()
 
-    def save_packed_items(e):
+    def save_packed_items():
         new_loc = (pack_new_location.value or "").strip()
 
         if not new_loc:
@@ -1042,7 +1088,7 @@ def main(page: ft.Page):
         load_item(keyword_search.value or "")
         page.update()
 
-    def pack_dialog(e):
+    def pack_dialog():
         target_ids = list(selected_item_ids) if selected_item_ids else [
             row.data for row in inventory_table.rows if row.selected
         ]
@@ -1173,11 +1219,11 @@ def main(page: ft.Page):
         width=280
     )
 
-    def close_unpack_popup(e):
+    def close_unpack_popup():
         unpack_dialog_popup.open = False
         page.update()
 
-    def save_unpacked_items(e):
+    def save_unpacked_items():
         main_loc = (unpack_main_location.value or "").strip()
 
         # Clear previous error messages
@@ -1284,7 +1330,7 @@ def main(page: ft.Page):
 
         page.update()
 
-    def unpack_dialog(e):
+    def unpack_dialog():
         target_ids = list(selected_item_ids) if selected_item_ids else [
             row.data for row in inventory_table.rows if row.selected
         ]
@@ -1574,9 +1620,9 @@ def main(page: ft.Page):
 # Routing definition -------------------------------------------------------------------------------------------------
     def navigate_to(route_path):
         page.route = route_path
-        route_change(None)
+        route_change()
 
-    def route_change(e):
+    def route_change():
         page.views.clear()
 
         # HOME / MAIN ROUTE
@@ -1646,7 +1692,7 @@ def main(page: ft.Page):
     # Attach route listener & trigger initial view
     page.on_route_change = route_change
     page.route = "/"
-    route_change(None)
+    route_change()
 
 
 if __name__ == '__main__':
