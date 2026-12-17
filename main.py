@@ -39,7 +39,7 @@ def main(page: ft.Page):
     page.spacing = 0
     page.window.center()
 
-    category = ['', 'Sampling/Biology', 'Stationary', 'Hardware & Tools', 'Tech/Equipment', 'Chemicals', 'Rain Gear',
+    category = ['', 'Sampling/Biology', 'Stationary', 'Hardware & Tools', 'Tech/Equipment', 'Chemicals', 'Cleaning', 'Rain Gear',
                 'Safety', 'Deck', 'Miscellaneous']  # list of item categories
     category_dd = [ft.DropdownOption(item) for item in category]  # turns the list items into dropdown options
 
