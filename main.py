@@ -145,7 +145,7 @@ def main(page: ft.Page):
         content=ft.Row(
             alignment=ft.MainAxisAlignment.CENTER,
             controls=[
-                ft.Text('Download Inventory', size=12, color=dark_blue),
+                ft.Text('Download Inventory', size=10, color=dark_blue),
             ],
         ),
         width=150,
@@ -941,7 +941,7 @@ def main(page: ft.Page):
                         ])
                     ]
                 ),
-                ft.Container(height=450, content=ft.Column(controls=[inventory_table])),
+                ft.Container(height=600, expand = True, content=ft.Column(controls=[inventory_table])),
                 ft.Column(controls=[
                     ft.Row(spacing=20, alignment=ft.MainAxisAlignment.CENTER,
                            controls=[cancel_btn, delete_btn, edit_btn]
@@ -1478,9 +1478,6 @@ def main(page: ft.Page):
         style=ft.ButtonStyle(shape=ft.RoundedRectangleBorder(radius=10))
     )
 
-
-
-
     pack_dialog_popup = ft.AlertDialog(
         modal=True,
         bgcolor=gray,
@@ -1539,7 +1536,7 @@ def main(page: ft.Page):
                         ])
                     ]
                 ),
-                ft.Container(height=450, content=ft.Column(controls=[inventory_table])),
+                ft.Container(height=650, expand = True, content=ft.Column(controls=[inventory_table])),
                 ft.Column(controls=[
                     ft.Row(spacing=20, alignment=ft.MainAxisAlignment.CENTER,
                            controls=[cancel_btn, pack_btn, bin_btn]
@@ -1713,7 +1710,7 @@ def main(page: ft.Page):
                         ])
                     ]
                 ),
-                ft.Container(height=450, content=ft.Column(controls=[inventory_table])),
+                ft.Container(height=650, expand = True, content=ft.Column(controls=[inventory_table])),
                 ft.Column(controls=[
                     ft.Row(spacing=20, alignment=ft.MainAxisAlignment.CENTER,
                            controls=[back_btn, unpack_btn, print_btn]
