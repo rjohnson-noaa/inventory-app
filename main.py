@@ -1,6 +1,8 @@
 import flet as ft
 import flet_datatable2 as fdt
 import sqlite3
+from datetime import datetime
+from fpdf import FPDF
 
 # database creation -------------------------------------------------------------------------------------------------------
 conn = sqlite3.connect('inventory.db', check_same_thread=False)
@@ -81,6 +83,7 @@ def main(page: ft.Page):
             src_bytes=db_bytes,
             allowed_extensions=["db"],
         )
+
 
     # MAIN PAGE functions and items -------------------------------------------------------------------
     add_item_btn = ft.Button(  # add item button
@@ -1476,6 +1479,8 @@ def main(page: ft.Page):
     )
 
 
+
+
     pack_dialog_popup = ft.AlertDialog(
         modal=True,
         bgcolor=gray,
@@ -1562,8 +1567,110 @@ def main(page: ft.Page):
         style=ft.ButtonStyle(shape=ft.RoundedRectangleBorder(radius=10))
     )
 
-    print_btn = ft.Button( #download current list as PDF
-        #on_click=lambda _: navigate_to('/pack_unpack'),
+    async def export_bin_pdf(e):
+        selected_bin = (bin_dropdown.value or "").strip()
+
+        if selected_bin and selected_bin != "All Packed Bins":
+            cursor.execute(
+                """
+                SELECT name, quantity, category, location, serial, expiration, notes
+                FROM inventory
+                WHERE is_packed = 1 AND location = ?
+                ORDER BY name COLLATE NOCASE
+                """,
+                (selected_bin,)
+            )
+            report_title = f"Packing Bin: {selected_bin}"
+            safe_name = "".join(c if c.isalnum() or c in ("-", "_") else "_" for c in selected_bin)
+            default_filename = f"bin_{safe_name}.pdf"
+        else:
+            cursor.execute(
+                """
+                SELECT name, quantity, category, location, serial, expiration, notes
+                FROM inventory
+                WHERE is_packed = 1
+                ORDER BY location COLLATE NOCASE, name COLLATE NOCASE
+                """
+            )
+            report_title = "All Packed Bins"
+            default_filename = "all_packed_bins.pdf"
+
+        rows = cursor.fetchall()
+        if not rows:
+            page.overlay.append(
+                ft.SnackBar(
+                    content=ft.Text("No packed items to export!"),
+                    open=True,
+                    bgcolor=ft.Colors.RED_600,
+                )
+            )
+            page.update()
+            return
+
+        # Landscape Letter gives plenty of room for all 7 columns
+        pdf = FPDF(orientation="L", unit="mm", format="Letter")
+        pdf.set_auto_page_break(auto=True, margin=12)
+        pdf.add_page()
+
+        # Header
+        pdf.set_font("Helvetica", "B", 16)
+        pdf.set_text_color(0, 48, 135)  # NOAA dark_blue (#003087)
+        pdf.cell(0, 9, report_title, new_x="LMARGIN", new_y="NEXT")
+
+        pdf.set_font("Helvetica", "", 9)
+        pdf.set_text_color(104, 104, 104)  # dark_gray (#686868)
+        timestamp = datetime.now().strftime("%Y-%m-%d %H:%M")
+        pdf.cell(
+            0, 6,
+            f"IWCPS Inventory  |  Exported: {timestamp}  |  Total items: {len(rows)}",
+            new_x="LMARGIN", new_y="NEXT"
+        )
+        pdf.ln(3)
+
+        # Helper to keep standard Helvetica encoding safe
+        def safe_text(val):
+            return str(val or "").encode("latin-1", "replace").decode("latin-1")
+
+        # Column widths (total = 259 mm inside default 10mm margins on 279mm Letter Landscape)
+        headers = ["Name", "Qty", "Category", "Location", "Serial #", "Expiration", "Notes"]
+        col_widths = [50, 15, 36, 36, 26, 24, 72]
+
+        # Build table using fpdf2's built-in table helper (handles wrapping & page breaks)
+        with pdf.table(
+            col_widths=col_widths,
+            text_align=("LEFT", "CENTER", "LEFT", "LEFT", "LEFT", "CENTER", "LEFT"),
+            line_height=5.5,
+            padding=1.5,
+        ) as table:
+            header_row = table.row()
+            pdf.set_font("Helvetica", "B", 9)
+            pdf.set_fill_color(0, 48, 135)
+            pdf.set_text_color(255, 255, 255)
+            for h in headers:
+                header_row.cell(h)
+
+            pdf.set_font("Helvetica", "", 8)
+            pdf.set_text_color(0, 0, 0)
+            for i, r in enumerate(rows):
+                if i % 2 == 1:
+                    pdf.set_fill_color(240, 240, 240)
+                else:
+                    pdf.set_fill_color(255, 255, 255)
+                data_row = table.row()
+                for val in r:
+                    data_row.cell(safe_text(val))
+
+        pdf_bytes = bytes(pdf.output())
+
+        await db_file_picker.save_file(
+            dialog_title="Save Packing Bin PDF",
+            file_name=default_filename,
+            src_bytes=pdf_bytes,
+            allowed_extensions=["pdf"],
+        )
+
+    print_btn = ft.Button(  # download current list as PDF
+        on_click=export_bin_pdf,
         content=ft.Row(
             alignment=ft.MainAxisAlignment.CENTER,
             controls=[
