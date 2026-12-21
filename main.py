@@ -888,7 +888,7 @@ def main(page: ft.Page):
                     ]
                 ),
                 ft.Container(
-                    height=350,
+                    height=450,
                     content=ft.Column(controls=[inventory_table])
                 ),
                 ft.Column(
@@ -941,7 +941,7 @@ def main(page: ft.Page):
                         ])
                     ]
                 ),
-                ft.Container(height=600, expand = True, content=ft.Column(controls=[inventory_table])),
+                ft.Container(height=700, expand = True, content=ft.Column(controls=[inventory_table])),
                 ft.Column(controls=[
                     ft.Row(spacing=20, alignment=ft.MainAxisAlignment.CENTER,
                            controls=[cancel_btn, delete_btn, edit_btn]
@@ -1536,7 +1536,7 @@ def main(page: ft.Page):
                         ])
                     ]
                 ),
-                ft.Container(height=650, expand = True, content=ft.Column(controls=[inventory_table])),
+                ft.Container(height=700, expand = True, content=ft.Column(controls=[inventory_table])),
                 ft.Column(controls=[
                     ft.Row(spacing=20, alignment=ft.MainAxisAlignment.CENTER,
                            controls=[cancel_btn, pack_btn, bin_btn]
@@ -1710,7 +1710,7 @@ def main(page: ft.Page):
                         ])
                     ]
                 ),
-                ft.Container(height=650, expand = True, content=ft.Column(controls=[inventory_table])),
+                ft.Container(height=700, expand = True, content=ft.Column(controls=[inventory_table])),
                 ft.Column(controls=[
                     ft.Row(spacing=20, alignment=ft.MainAxisAlignment.CENTER,
                            controls=[back_btn, unpack_btn, print_btn]
