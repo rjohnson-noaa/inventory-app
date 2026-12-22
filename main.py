@@ -888,7 +888,7 @@ def main(page: ft.Page):
                     ]
                 ),
                 ft.Container(
-                    height=415,
+                    height=350,
                     content=ft.Column(controls=[inventory_table])
                 ),
                 ft.Column(
